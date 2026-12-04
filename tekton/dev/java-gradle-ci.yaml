@@ -1,0 +1,44 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: java-gradle-ci-dev
+  namespace: hvc-nbs-app-dev
+  labels:
+    app.kubernetes.io/part-of: java-gradle-ci
+    app.kubernetes.io/environment: dev
+spec:
+  description: Fetches a Java source revision and runs its Gradle build for dev CI.
+  params:
+    - name: repo-url
+      type: string
+      description: Git repository URL.
+    - name: revision
+      type: string
+      description: Branch, tag, or commit to build.
+  workspaces:
+    - name: source
+      description: Fresh per-run workspace shared by the pipeline tasks.
+  tasks:
+    - name: fetch-source
+      taskRef:
+        name: java-git-fetch
+      params:
+        - name: repo-url
+          value: $(params.repo-url)
+        - name: revision
+          value: $(params.revision)
+      workspaces:
+        - name: source
+          workspace: source
+    - name: gradle-build
+      runAfter:
+        - fetch-source
+      taskRef:
+        name: java-gradle-build
+      workspaces:
+        - name: source
+          workspace: source
+  results:
+    - name: commit
+      description: Commit SHA built by this pipeline.
+      value: $(tasks.fetch-source.results.commit)

@@ -1,0 +1,24 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: java-gradle-build
+  namespace: hvc-nbs-app-dev
+spec:
+  description: Builds and tests a Java project using its committed Gradle Wrapper.
+  workspaces:
+    - name: source
+      description: Source workspace populated by the Git fetch task.
+  steps:
+    - name: build
+      image: gradle:8.10.2-jdk17
+      script: |
+        #!/bin/sh
+        set -eu
+
+        cd "$(workspaces.source.path)/source"
+        if [ ! -f ./gradlew ]; then
+          echo "Gradle Wrapper (./gradlew) is required in the repository." >&2
+          exit 1
+        fi
+
+        sh ./gradlew --no-daemon clean build

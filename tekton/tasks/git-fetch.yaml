@@ -1,0 +1,40 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: java-git-fetch
+  namespace: hvc-nbs-app-dev
+spec:
+  description: Fetches a selected Git revision into the shared source workspace.
+  params:
+    - name: repo-url
+      type: string
+      description: Git repository URL. Do not include credentials in the URL.
+    - name: revision
+      type: string
+      description: Branch, tag, or commit to fetch.
+  workspaces:
+    - name: source
+      description: Fresh workspace shared with the Gradle build task.
+  results:
+    - name: commit
+      description: Commit SHA checked out by this task.
+  steps:
+    - name: fetch
+      image: alpine/git:2.47.2
+      script: |
+        #!/bin/sh
+        set -eu
+
+        repo_dir="$(workspaces.source.path)/source"
+        if [ -e "$repo_dir" ]; then
+          echo "Source directory already exists; use a fresh workspace for each run." >&2
+          exit 1
+        fi
+
+        mkdir "$repo_dir"
+        cd "$repo_dir"
+        git init .
+        git remote add origin "$(params.repo-url)"
+        git fetch --depth=1 origin "$(params.revision)"
+        git checkout --detach FETCH_HEAD
+        git rev-parse HEAD > "$(results.commit.path)"
